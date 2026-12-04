@@ -78,9 +78,12 @@ class _FakeClient:
 
 
 def _provider(*outcomes, **updates) -> tuple[OpenAIProvider, list[dict]]:
-    settings = Settings(
-        openai_api_key=SecretStr("sk-test"), llm_cache="", log_file=""
-    ).model_copy(update={**CAPS, **updates})
+    # The key goes in through model_copy: `openai_api_key` is alias-only
+    # (OPENAI_API_KEY), so passing it to the constructor by field name is silently
+    # dropped, and the test would depend on the developer's shell exporting a key.
+    settings = Settings(llm_cache="", log_file="").model_copy(
+        update={"openai_api_key": SecretStr("sk-test"), **CAPS, **updates}
+    )
     provider = OpenAIProvider(settings=settings)
     client = _FakeClient(outcomes)
     provider._client = client  # ty: ignore[invalid-assignment]
