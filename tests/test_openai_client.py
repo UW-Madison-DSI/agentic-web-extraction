@@ -1,6 +1,6 @@
 """OpenAIProvider builds a real SDK client (#7).
 
-openai builds on httpx2 since 2.47, and httpx2>=2.17 rejects any timeout that
+openai builds on httpx2 since 3.0, and httpx2>=2.17 rejects any timeout that
 is not its own class, so passing `httpx.Timeout` made every `extract()` fail
 before the first LLM call. Building the provider is enough to catch that; no
 request is sent.

@@ -839,6 +839,8 @@ tests/
     test_fetch_recovery.py   # status/transport failures → fallback routes; the transport memo
     test_frontier_order.py   # best-first ordering: the navigation policy itself
     test_impersonate.py      # the curl_cffi route: scoping, UA choice, thread-local sessions
+    test_openai_client.py    # the provider builds a real SDK client (openai.Timeout, #7)
+    test_output_caps.py      # screen/score/extract output caps + uncapped retry + billed usage
     test_politeness.py       # per-domain delay + in-flight cap + robots Crawl-delay
     test_robots.py           # robots.txt verdicts, overrides, body validation, fail-open
     test_sitemap.py          # sitemap parsing (hardened), discovery, and frontier seeding

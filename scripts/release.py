@@ -44,7 +44,7 @@ DEFAULT_BRANCH = "main"
 PYPROJECT = Path("pyproject.toml")
 # uv records the project version in its lockfile too, so a tracked lockfile has
 # to be refreshed alongside the bump or every `uv sync --locked` rejects it.
-# This repo currently gitignores uv.lock, hence `lockfile_is_tracked` — the
+# This repo tracks uv.lock today, but the check is still `is_tracked` — the
 # release must not depend on which choice the repo made.
 LOCKFILE = Path("uv.lock")
 # Release notes. Optional in the same sense as the lockfile -- a repo without a
@@ -98,8 +98,8 @@ def is_tracked(path: Path) -> bool:
 
     An untracked file can't be part of the release commit, and `git add` on an
     ignored path is a hard error — so anything untracked is skipped entirely
-    rather than gambling on the repo's choice. (`uv.lock` is gitignored here;
-    other repos using this script track it.)
+    rather than gambling on the repo's choice. (`uv.lock` is tracked here today;
+    other repos using this script may gitignore it.)
     """
     result = subprocess.run(
         ["git", "ls-files", "--error-unmatch", str(path)],

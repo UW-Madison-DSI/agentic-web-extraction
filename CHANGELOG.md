@@ -18,6 +18,12 @@ Release for the tag. An empty `## Unreleased` aborts the release.
   - **The minimum `openai` version is now 3.0.0**, so every install uses `httpx2`
     and the new test (`tests/test_openai_client.py`) builds the client that ships.
     If you pin `openai<3`, remove that pin before you upgrade.
+  - **LLM calls now check TLS certificates against the OS trust store, not
+    `certifi`.** `httpx2` reads the system CA bundle (or `SSL_CERT_FILE` /
+    `SSL_CERT_DIR`) where `httpx` bundled `certifi`, so an image with no system CA
+    certificates fails every LLM call with `CERTIFICATE_VERIFY_FAILED`. Install
+    `ca-certificates`, or set `SSL_CERT_FILE` to a CA bundle. Page fetches still go
+    through `httpx` and are unchanged.
   - The provider no longer names an HTTP library's classes: the raw response is
     typed structurally, and `_structured_call` takes the schema class so the type
     checker can bind it (later 3.x stubs drop the overloads of `responses.parse`).

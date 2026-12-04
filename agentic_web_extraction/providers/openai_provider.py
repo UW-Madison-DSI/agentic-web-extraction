@@ -118,7 +118,8 @@ class _JSONBody(Protocol):
     """The part of the SDK's HTTP response we read.
 
     Structural, so this module names no HTTP library: the SDK moved from httpx to
-    httpx2 in 2.47, and naming either class here pins us to one of them (#7).
+    httpx2 in 3.0 (2.47-2.54 offered httpx2 only as an opt-in extra), and naming
+    either class here pins us to one of them (#7).
     """
 
     def json(self) -> Any: ...
@@ -243,7 +244,7 @@ class OpenAIProvider:
             base_url=self.settings.openai_base_url,
             max_retries=5,
             # openai.Timeout, not httpx.Timeout: the SDK re-exports the timeout
-            # class of whichever HTTP library it is built on (httpx2 since 2.47),
+            # class of whichever HTTP library it is built on (httpx2 since 3.0),
             # and httpx2>=2.17 rejects a plain httpx.Timeout outright.
             timeout=Timeout(
                 _TIMEOUT_FLEX if self.settings.use_flex else _TIMEOUT_STANDARD,
@@ -406,7 +407,8 @@ class OpenAIProvider:
         """Issue one structured-output call and return its parsed object.
 
         Shared by screen, score_links and extract, which differ only in the request
-        `send(tier, cap)` builds. Three things happen here so they can't drift apart:
+        `send(tier, cap, text_format)` builds. Three things happen here so they
+        can't drift apart:
 
         - With `retry_uncapped`, an endpoint that refuses `cap` (a 400, or a 422)
           gets the call once more without one, logged. That is for the screen-model caps,
