@@ -7,6 +7,8 @@ Release for the tag. An empty `## Unreleased` aborts the release.
 
 ## Unreleased
 
+## v0.2.5 — 2026-12-04
+
 - **The OpenAI provider builds again with `httpx2` 2.17 and later.** `openai` uses
   `httpx2` as its HTTP library from 3.0.0 (2.47–2.54 offer it as the `httpx2`
   extra). `httpx2` 2.17.0 rejects a timeout that
