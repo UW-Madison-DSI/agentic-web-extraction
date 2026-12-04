@@ -7,6 +7,21 @@ Release for the tag. An empty `## Unreleased` aborts the release.
 
 ## Unreleased
 
+- **The OpenAI provider builds again with `httpx2` 2.17 and later.** `openai` uses
+  `httpx2` as its HTTP library from 3.0.0 (2.47–2.54 offer it as the `httpx2`
+  extra). `httpx2` 2.17.0 rejects a timeout that
+  is not its own class, so the `httpx.Timeout` given to `OpenAI()` made every
+  `extract()` fail with `TypeError: Invalid timeout` before the first LLM call
+  ([#7](https://github.com/UW-Madison-DSI/agentic-web-extraction/issues/7)). The
+  provider now passes `openai.Timeout`, which is the timeout class of the HTTP
+  library that the SDK uses. You can remove an `httpx2<2.17` pin.
+  - **The minimum `openai` version is now 3.0.0**, so every install uses `httpx2`
+    and the new test (`tests/test_openai_client.py`) builds the client that ships.
+    If you pin `openai<3`, remove that pin before you upgrade.
+  - The provider no longer names an HTTP library's classes: the raw response is
+    typed structurally, and `_structured_call` takes the schema class so the type
+    checker can bind it (later 3.x stubs drop the overloads of `responses.parse`).
+
 ## v0.2.4 — 2026-10-07
 
 - **Output caps on the screen model's calls, on by default.** `score_links` is

@@ -3,15 +3,15 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Literal, Protocol, TypeVar
+from typing import Any, Literal, Protocol, TypeVar, cast
 
-import httpx
 from openai import (
     APIStatusError,
     BadRequestError,
     OpenAI,
     Omit,
     RateLimitError,
+    Timeout,
     UnprocessableEntityError,
     omit,
 )
@@ -114,6 +114,16 @@ _T = TypeVar("_T")
 _T_co = TypeVar("_T_co", covariant=True)
 
 
+class _JSONBody(Protocol):
+    """The part of the SDK's HTTP response we read.
+
+    Structural, so this module names no HTTP library: the SDK moved from httpx to
+    httpx2 in 2.47, and naming either class here pins us to one of them (#7).
+    """
+
+    def json(self) -> Any: ...
+
+
 class _RawParsed(Protocol[_T_co]):
     """What `responses.with_raw_response.parse(...)` returns, as far as we use it.
 
@@ -122,7 +132,8 @@ class _RawParsed(Protocol[_T_co]):
     -- the billed usage is still readable off `http_response`.
     """
 
-    http_response: httpx.Response
+    @property
+    def http_response(self) -> _JSONBody: ...
 
     def parse(self) -> ParsedResponse[_T_co]: ...
 
@@ -231,7 +242,10 @@ class OpenAIProvider:
             api_key=api_key,
             base_url=self.settings.openai_base_url,
             max_retries=5,
-            timeout=httpx.Timeout(
+            # openai.Timeout, not httpx.Timeout: the SDK re-exports the timeout
+            # class of whichever HTTP library it is built on (httpx2 since 2.47),
+            # and httpx2>=2.17 rejects a plain httpx.Timeout outright.
+            timeout=Timeout(
                 _TIMEOUT_FLEX if self.settings.use_flex else _TIMEOUT_STANDARD,
                 connect=30.0,
             ),
@@ -378,8 +392,9 @@ class OpenAIProvider:
 
     def _structured_call(
         self,
-        send: Callable[[_Tier | Omit, int | Omit], _RawParsed[_T]],
+        send: Callable[[_Tier | Omit, int | Omit, type[_T]], _RawParsed[Any]],
         *,
+        text_format: type[_T],
         cap: int | None,
         retry_uncapped: bool,
         what: str,
@@ -418,7 +433,7 @@ class OpenAIProvider:
         sent: int | Omit = omit if cap is None else cap
         try:
             try:
-                raw = self._tiered(lambda tier: send(tier, sent))
+                raw = self._tiered(lambda tier: send(tier, sent, text_format))
             except (BadRequestError, UnprocessableEntityError) as e:
                 if cap is None or not retry_uncapped or not _rejects_output_cap(e):
                     raise
@@ -432,7 +447,7 @@ class OpenAIProvider:
                     f"    [llm {step}] endpoint refused max_output_tokens={cap}; "
                     f"retrying without a cap{hint}"
                 )
-                raw = self._tiered(lambda tier: send(tier, omit))
+                raw = self._tiered(lambda tier: send(tier, omit, text_format))
         except BaseException as e:
             self._log_call(step, model, in_chars, time.monotonic() - t0, None, e)
             raise
@@ -457,7 +472,10 @@ class OpenAIProvider:
             self._log_call(step, model, in_chars, elapsed, delta, error)
             raise error
         self._log_call(step, model, in_chars, elapsed, delta)
-        return parsed
+        # The SDK parsed it as `text_format`, but its raw wrapper drops the
+        # overloads of `responses.parse` (openai 3.x), so the type checker can't
+        # see that through `send`; `text_format` is what binds _T here.
+        return cast(_T, parsed)
 
     def screen(
         self,
@@ -493,14 +511,15 @@ class OpenAIProvider:
             else None
         )
         parsed = self._structured_call(
-            lambda tier, max_out: self._client.responses.with_raw_response.parse(
+            lambda tier, max_out, fmt: self._client.responses.with_raw_response.parse(
                 model=self.model_screen,
                 instructions=instructions,
                 input=payload,
-                text_format=_ScreenSchema,
+                text_format=fmt,
                 max_output_tokens=max_out,
                 service_tier=tier,
             ),
+            text_format=_ScreenSchema,
             cap=cap,
             retry_uncapped=True,
             what="screening",
@@ -576,14 +595,15 @@ class OpenAIProvider:
                 + per_link * len(links)
             )
         parsed = self._structured_call(
-            lambda tier, max_out: self._client.responses.with_raw_response.parse(
+            lambda tier, max_out, fmt: self._client.responses.with_raw_response.parse(
                 model=self.model_screen,
                 instructions=instructions,
                 input=payload,
-                text_format=_LinkScores,
+                text_format=fmt,
                 max_output_tokens=max_out,
                 service_tier=tier,
             ),
+            text_format=_LinkScores,
             cap=cap,
             retry_uncapped=True,
             what="link scoring",
@@ -660,14 +680,15 @@ class OpenAIProvider:
         # Settings.max_output_tokens for why schema-guided decoding needs the
         # backstop and how to size it. (A non-positive cap is never sent.)
         return self._structured_call(
-            lambda tier, max_out: self._client.responses.with_raw_response.parse(
+            lambda tier, max_out, fmt: self._client.responses.with_raw_response.parse(
                 model=self.model_extract,
                 instructions=self.extract_prompt,
                 input=payload,
-                text_format=schema,
+                text_format=fmt,
                 max_output_tokens=max_out,
                 service_tier=tier,
             ),
+            text_format=schema,
             cap=self.settings.max_output_tokens,
             retry_uncapped=False,
             what="extraction",

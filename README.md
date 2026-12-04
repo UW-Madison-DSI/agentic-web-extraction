@@ -287,7 +287,8 @@ from agentic_web_extraction import Extractor
 awe extract --help
 ```
 
-Requires Python ≥3.13. If the repository is private, use an SSH URL instead
+Requires Python ≥3.13 and `openai` ≥3.0 (the SDK's `httpx2` line; a project that
+pins `openai<3` cannot install this version). If the repository is private, use an SSH URL instead
 (`git+ssh://git@github.com/UW-Madison-DSI/agentic-web-extraction.git`) and make sure
 your Git credentials are configured.
 

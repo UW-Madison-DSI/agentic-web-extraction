@@ -514,9 +514,11 @@ guard + transport-failure recovery + per-domain transport memo + UA),
   release-note truth (hand-written Release bodies, generated notes); one text, two
   places.
   Lockfile handling is conditional on `git ls-files`, not assumed: `uv.lock` is
-  gitignored here, and `git add` on an ignored path is a hard error, so the
+  tracked here today, but `git add` on an ignored path is a hard error, so the
   refresh is skipped unless the lockfile is actually tracked (where it must be
-  refreshed in the same commit, since uv records the project version in it too). It's PEP 723 like
+  refreshed in the same commit, since uv records the project version in it too).
+  A dependency floor change (`pyproject.toml`) likewise ships with its `uv.lock`
+  refresh. It's PEP 723 like
   [scripts/adopters.py](scripts/adopters.py), but *not* stdlib-only — `typer`/`rich`
   come from its own header, so it stays out of the project's dependency surface.
   No tag-triggered workflow exists yet; the tag is the pin consumers install from
@@ -565,6 +567,12 @@ guard + transport-failure recovery + per-domain transport memo + UA),
   model, or a non-OpenAI model over a compatible endpoint) fall back to a configurable base
   encoding (`AWE_TIKTOKEN_ENCODING`, default `o200k_base`). Counts are approximate for non-
   OpenAI models — fine, they only drive the fit-or-summarize decision, not billing.
+- `openai` ≥3.0 runs on **`httpx2`**, not the `httpx` the fetch path uses. Never hand
+  the SDK an `httpx.*` object: pass `openai.Timeout` (the SDK re-exports its own HTTP
+  library's class), and type anything read off an SDK response structurally, as
+  `_JSONBody` does — httpx2 ≥2.17 rejects a foreign `Timeout` at client construction,
+  which failed every `extract()` (#7). Tests that build SDK errors/responses use
+  `httpx2` directly, since that is what the SDK raises with.
 - `markitdown` (HTML→MD), `openai` (default provider, swappable via `AWE_PROVIDER`;
   client tuned to `max_retries=5` / `connect=30s`; `AWE_USE_FLEX` sends every call at
   `service_tier="flex"` for Batch-API rates — 50% off, synchronous, stacks with prompt

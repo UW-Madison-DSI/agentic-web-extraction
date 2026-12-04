@@ -5,7 +5,7 @@ reaches the network. Every cap knob is passed explicitly, so AWE_* in the
 environment (or a developer's .env) can't decide whether a test passes.
 """
 
-import httpx
+import httpx2
 import pytest
 from openai import BadRequestError, UnprocessableEntityError, omit
 from pydantic import BaseModel, SecretStr, ValidationError
@@ -46,7 +46,7 @@ class _Raw:
 
     def __init__(self, outcome):
         self.outcome = outcome
-        self.http_response = httpx.Response(200, json={"usage": USAGE})
+        self.http_response = httpx2.Response(200, json={"usage": USAGE})
 
     def parse(self):
         if isinstance(self.outcome, Exception):
@@ -91,11 +91,11 @@ def _provider(*outcomes, **updates) -> tuple[OpenAIProvider, list[dict]]:
 
 
 def _cap_refused(message="max_output_tokens is too large", param=None, status=400):
-    request = httpx.Request("POST", "https://api.example/v1/responses")
+    request = httpx2.Request("POST", "https://api.example/v1/responses")
     error = BadRequestError if status == 400 else UnprocessableEntityError
     return error(
         message,
-        response=httpx.Response(status, request=request),
+        response=httpx2.Response(status, request=request),
         body={"param": param} if param else None,
     )
 
